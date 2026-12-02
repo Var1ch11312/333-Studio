@@ -3,7 +3,7 @@ import { Btn, COLOR, Section, Segmented, Toggle } from './ui'
 import PromptEditor from './PromptEditor'
 import type { FormatMode } from '../types'
 import { effectiveFormat } from '../lib/util'
-import { STATUS_LABEL, STATUS_OWNER, isPipeline } from '../data/stateMachine'
+import { STATUS_LABEL, stepTeam, isPipeline } from '../data/stateMachine'
 
 export default function Inspector() {
   const { agents, selectedId, select, task, setAgentEnabled, setFormatMode, toggleFunction, toggleSlot, setConditions, logs } = useOffice()
@@ -54,7 +54,7 @@ export default function Inspector() {
         {agent.owns.length > 0 && (
           <p className="mt-1 text-[11px] text-slate-500">
             Шаги: {agent.owns.map((s) => STATUS_LABEL[s]).join(' · ')}
-            {isPipeline(task.status) && STATUS_OWNER[task.status] === agent.id && <span className="ml-1 text-sky-300">← текущий</span>}
+            {isPipeline(task.status) && stepTeam(task.status).includes(agent.id) && <span className="ml-1 text-sky-300">← текущий</span>}
           </p>
         )}
       </Section>

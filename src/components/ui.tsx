@@ -120,6 +120,7 @@ export const COLOR: Record<string, { ring: string; bg: string; text: string; bor
   sky: { ring: 'ring-sky-400', bg: 'bg-sky-500/15', text: 'text-sky-300', border: 'border-sky-500/50' },
   violet: { ring: 'ring-violet-400', bg: 'bg-violet-500/15', text: 'text-violet-300', border: 'border-violet-500/50' },
   rose: { ring: 'ring-rose-400', bg: 'bg-rose-500/15', text: 'text-rose-300', border: 'border-rose-500/50' },
+  pink: { ring: 'ring-pink-400', bg: 'bg-pink-500/15', text: 'text-pink-300', border: 'border-pink-500/50' },
   fuchsia: { ring: 'ring-fuchsia-400', bg: 'bg-fuchsia-500/15', text: 'text-fuchsia-300', border: 'border-fuchsia-500/50' },
   yellow: { ring: 'ring-yellow-400', bg: 'bg-yellow-500/15', text: 'text-yellow-300', border: 'border-yellow-500/50' },
   emerald: { ring: 'ring-emerald-400', bg: 'bg-emerald-500/15', text: 'text-emerald-300', border: 'border-emerald-500/50' },

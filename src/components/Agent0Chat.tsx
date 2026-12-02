@@ -9,7 +9,7 @@ const QUICK = [
   'Делаем Shorts, тема: почему кошки мурчат, бюджет 40$',
   'Переключаем на Long',
   'Улучши промпт агента 5 под Shorts: хуки агрессивнее',
-  'Выключи агента 9',
+  'Выключи агента 8',
   'Дальше',
 ]
 
@@ -132,7 +132,7 @@ export default function Agent0Chat() {
       <div className="flex items-center gap-2 border-b border-slate-800 bg-amber-500/10 px-4 py-2">
         <span className="text-2xl">🧠</span>
         <div className="flex-1">
-          <div className="text-sm font-semibold text-amber-200">Agent 0 — Chief Strategist</div>
+          <div className="text-sm font-semibold text-amber-200">Agent 0 — Chief Orchestrator</div>
           <div className="text-[10px] text-slate-400">{isLive(settings) ? `LLM · ${settings.model}` : 'MOCK-режим (распознавание команд)'}</div>
         </div>
       </div>

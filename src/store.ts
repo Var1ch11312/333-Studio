@@ -15,14 +15,39 @@ import type {
   VideoFormat,
   FormatMode,
 } from './types'
-import { createDefaultAgents, filePromptFor } from './data/agents'
-import { canTransition, isPipeline, nextStatus, STATUS_LABEL, STATUS_OWNER } from './data/stateMachine'
+import { createDefaultAgents, filePromptFor, LAYOUT_VERSION, STABLE_AGENT_IDS } from './data/agents'
+import { canTransition, isPipeline, nextStatus, STATUS_LABEL, STATUS_OWNER, stepTeam } from './data/stateMachine'
 import { bumpVersion, nowIso, uid, effectiveFormat } from './lib/util'
 import { DEFAULT_MODEL } from './lib/llm'
 import { runStep, estimateCost } from './lib/simulation'
 
 const STORAGE_KEY = 'yt-ai-office/v1'
 const KEY_STORAGE = 'yt-ai-office/api-key' // ключ хранится отдельно и НЕ попадает в экспорт
+
+/**
+ * Переносит пользовательские настройки (вкл/выкл, формат, условия, промпты, тумблеры функций)
+ * из сохранённых агентов в актуальные дефолты. Имена, роли и состав функций берутся из кода.
+ * ids — каким агентам разрешён перенос (при смене раскладки роль у одинаковых id могла измениться).
+ */
+function carryOver(saved: AgentConfig[] | undefined, ids: string[] | 'all'): AgentConfig[] {
+  return createDefaultAgents().map((d) => {
+    const old = saved?.find((a) => a.id === d.id)
+    if (!old || (ids !== 'all' && !ids.includes(d.id))) return d
+    const onlyDefaultPrompt = old.prompts?.length === 1 && old.prompts[0].source === 'default'
+    return {
+      ...d,
+      enabled: old.enabled ?? d.enabled,
+      formatMode: old.formatMode ?? d.formatMode,
+      conditions: old.conditions ?? d.conditions,
+      prompts: onlyDefaultPrompt || !old.prompts?.length ? d.prompts : old.prompts,
+      activeVersion: onlyDefaultPrompt || !old.prompts?.length ? d.activeVersion : old.activeVersion,
+      functions: d.functions.map((f) => ({ ...f, enabled: old.functions?.find((x) => x.id === f.id)?.enabled ?? f.enabled })),
+      lastOutput: old.lastOutput,
+    }
+  })
+}
+
+const LEGACY_BACKUP_KEY = 'yt-ai-office/backup-layout-1'
 
 function createTask(format: VideoFormat = 'Long'): Task {
   return {
@@ -103,7 +128,7 @@ export const useOffice = create<State & Actions>()(
           id: uid(),
           role: 'agent0',
           at: nowIso(),
-          text: 'Я Agent 0 — Chief Strategist. Скажите, что снимаем: «Делаем Shorts, тема X, бюджет 50$». Могу улучшить промпт любого агента: «Улучши промпт агента 5 под Shorts».',
+          text: 'Я Agent 0 — Chief Orchestrator. Скажите, что снимаем: «Делаем Shorts, тема X, бюджет 50$». Могу улучшить промпт любого агента: «Улучши промпт агента 6 (сценарист) под Shorts».',
         },
       ],
       proposals: [],
@@ -250,7 +275,7 @@ export const useOffice = create<State & Actions>()(
           },
         }))
         get().log('info', by, `Статус: ${task.status} → ${to}${note ? ` (${note})` : ''}`)
-        if (isPipeline(to)) get().highlight([STATUS_OWNER[to]])
+        if (isPipeline(to)) get().highlight(stepTeam(to))
         return true
       },
 
@@ -295,52 +320,65 @@ export const useOffice = create<State & Actions>()(
           return
         }
 
-        const ownerId = STATUS_OWNER[status]
-        const agent = s.agents.find((a) => a.id === ownerId)!
         const next = nextStatus(status)!
-        if (!agent.enabled) {
-          s.log('warn', 'Agent 4', `${agent.code} выключен — шаг ${status} пропущен`)
-          s.transition(next, 'Agent 4', `пропуск: ${agent.code} OFF`)
+        const team = stepTeam(status)
+          .map((id) => s.agents.find((a) => a.id === id))
+          .filter((a): a is AgentConfig => !!a)
+        const active = team.filter((a) => a.enabled)
+        for (const off of team.filter((a) => !a.enabled)) s.log('warn', 'Agent 4', `${off.code} выключен — его часть шага ${status} пропущена`)
+        if (!active.length) {
+          s.transition(next, 'Agent 4', `пропуск: ${team.map((a) => a.code).join(', ')} OFF`)
           return
         }
 
-        set({ busyAgentId: agent.id })
-        s.log('info', agent.code, `▶ ${STATUS_LABEL[status]} (${effectiveFormat(agent, task.format)})`)
-        try {
-          const res = await runStep({ status, agent, agents: get().agents, task: get().task, settings: get().settings })
-          set((st) => {
-            const cost = { ...st.task.cost }
-            if (status === 'COST_ESTIMATION') {
-              cost.lines = estimateCost(effectiveFormat(agent, st.task.format), st.agents)
-              cost.estimatedUsd = Math.round(cost.lines.reduce((x, l) => x + l.usd, 0) * 100) / 100
-            }
-            cost.actualUsd = Math.round((cost.actualUsd + res.costUsd) * 100) / 100
-            return {
-              task: { ...st.task, cost, artifacts: { ...st.task.artifacts, [status]: res.output } },
-              agents: st.agents.map((a) => (a.id === agent.id ? { ...a, lastOutput: res.output } : a)),
-            }
-          })
-          s.log(res.live ? 'llm' : 'info', agent.code, `✓ ${STATUS_LABEL[status]} · $${res.costUsd}${res.live ? ' · LLM' : ' · MOCK'}`)
-          if (res.verdict === 'REWORK' && (status === 'FACT_CHECK' || status === 'QUALITY_CONTROL')) {
-            s.transition('REWORK', agent.code, 'вердикт REWORK')
-            set({ autoRun: false })
-          } else {
-            s.transition(next, agent.code)
+        const outputs: string[] = []
+        let verdict: 'PASS' | 'REWORK' = 'PASS'
+        let lastCode = active[0].code
+        for (const agent of active) {
+          lastCode = agent.code
+          set({ busyAgentId: agent.id })
+          s.log('info', agent.code, `▶ ${STATUS_LABEL[status]} (${effectiveFormat(agent, task.format)})`)
+          try {
+            const res = await runStep({ status, agent, agents: get().agents, task: get().task, settings: get().settings })
+            outputs.push(active.length > 1 ? `### ${agent.code} · ${agent.name}\n${res.output}` : res.output)
+            if (res.verdict === 'REWORK') verdict = 'REWORK'
+            set((st) => {
+              const cost = { ...st.task.cost }
+              if (status === 'COST_ESTIMATION') {
+                cost.lines = estimateCost(effectiveFormat(agent, st.task.format), st.agents)
+                cost.estimatedUsd = Math.round(cost.lines.reduce((x, l) => x + l.usd, 0) * 100) / 100
+              }
+              cost.actualUsd = Math.round((cost.actualUsd + res.costUsd) * 100) / 100
+              return {
+                task: { ...st.task, cost, artifacts: { ...st.task.artifacts, [status]: outputs.join('\n\n') } },
+                agents: st.agents.map((a) => (a.id === agent.id ? { ...a, lastOutput: res.output } : a)),
+              }
+            })
+            s.log(res.live ? 'llm' : 'info', agent.code, `✓ ${STATUS_LABEL[status]} · $${res.costUsd}${res.live ? ' · LLM' : ' · MOCK'}`)
+          } catch (e) {
+            s.log('error', agent.code, `Ошибка шага: ${e instanceof Error ? e.message : String(e)}`)
+            s.transition('BLOCKED', agent.code, 'ошибка выполнения')
+            set({ autoRun: false, busyAgentId: null })
+            return
           }
-          if (next === 'OWNER_APPROVAL' || next === 'OWNER_FINAL_REVIEW') {
-            s.log('warn', 'Owner Gate', 'Требуется решение владельца — откройте Owner Gate')
-            s.highlight(['owner_gate'])
-            set({ autoRun: false })
-          }
-          if (status === 'COST_ESTIMATION' && get().task.cost.estimatedUsd > get().task.budgetUsd) {
-            s.log('warn', 'Agent 10', `Смета $${get().task.cost.estimatedUsd} превышает бюджет $${get().task.budgetUsd}`)
-          }
-        } catch (e) {
-          s.log('error', agent.code, `Ошибка шага: ${e instanceof Error ? e.message : String(e)}`)
-          s.transition('BLOCKED', agent.code, 'ошибка выполнения')
+        }
+        set({ busyAgentId: null })
+
+        if (verdict === 'REWORK' && (status === 'FACT_CHECK' || status === 'QUALITY_CONTROL')) {
+          s.transition('REWORK', lastCode, 'вердикт REWORK')
           set({ autoRun: false })
-        } finally {
-          set({ busyAgentId: null })
+          return
+        }
+        s.transition(next, lastCode)
+        if (next === 'OWNER_APPROVAL' || next === 'OWNER_FINAL_REVIEW') {
+          s.log('warn', 'Owner Gate', 'Требуется решение владельца — откройте Owner Gate')
+          s.highlight(['owner_gate'])
+          set({ autoRun: false })
+        }
+        if (status === 'COST_ESTIMATION') {
+          const { estimatedUsd } = get().task.cost
+          const { budgetUsd } = get().task
+          s.log(estimatedUsd > budgetUsd ? 'warn' : 'info', 'Fin Controller', `Заключение для Agent 0: смета $${estimatedUsd} ${estimatedUsd > budgetUsd ? 'ПРЕВЫШАЕТ' : 'в пределах'} бюджета $${budgetUsd}`)
         }
       },
 
@@ -408,26 +446,26 @@ export const useOffice = create<State & Actions>()(
         const { agents, task, chat, proposals, logs, settings } = get()
         const { apiKey: _omit, ...safeSettings } = settings
         void _omit
-        return { schema: 'yt-ai-office/v1', exportedAt: nowIso(), agents, task, chat, proposals, logs, settings: safeSettings }
+        return { schema: 'yt-ai-office/v1', layout: LAYOUT_VERSION, exportedAt: nowIso(), agents, task, chat, proposals, logs, settings: safeSettings }
       },
 
       importConfig: (cfg) => {
         if (cfg?.schema !== 'yt-ai-office/v1' || !Array.isArray(cfg.agents)) throw new Error('Неверный формат файла')
-        // мёрджим с дефолтами, чтобы новые поля/агенты не потерялись
-        const defaults = createDefaultAgents()
-        const agents = defaults.map((d) => {
-          const imp = cfg.agents.find((a) => a.id === d.id)
-          return imp ? { ...d, ...imp } : d
-        })
+        const sameLayout = cfg.layout === LAYOUT_VERSION
+        const agents = carryOver(cfg.agents, sameLayout ? 'all' : STABLE_AGENT_IDS)
+        const keep = new Set(sameLayout ? agents.map((a) => a.id) : STABLE_AGENT_IDS)
         set((s) => ({
           agents,
           task: cfg.task ?? s.task,
           chat: cfg.chat ?? s.chat,
-          proposals: cfg.proposals ?? [],
+          proposals: (cfg.proposals ?? []).filter((p) => keep.has(p.agentId)),
           logs: cfg.logs ?? [],
           settings: { ...s.settings, ...cfg.settings, apiKey: s.settings.apiKey },
         }))
         get().log('info', 'system', `Импортирован конфиг от ${cfg.exportedAt}`)
+        if (!sameLayout) {
+          get().log('warn', 'system', `Файл старой раскладки агентов: перенесены только ${STABLE_AGENT_IDS.join(', ')}; остальные роли изменились и получили стартовые промпты`)
+        }
       },
 
       resetAll: () => {
@@ -437,7 +475,35 @@ export const useOffice = create<State & Actions>()(
     }),
     {
       name: STORAGE_KEY,
+      version: LAYOUT_VERSION,
       storage: createJSONStorage(() => localStorage),
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<State>
+        if (version < LAYOUT_VERSION) {
+          // сохраняем старое состояние целиком — его можно вернуть через Import JSON
+          try {
+            localStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify({ schema: 'yt-ai-office/v1', layout: 1, exportedAt: nowIso(), ...p }))
+          } catch {
+            /* переполнение localStorage — пропускаем бэкап */
+          }
+          return {
+            ...p,
+            agents: carryOver(p.agents, STABLE_AGENT_IDS),
+            proposals: (p.proposals ?? []).filter((x) => STABLE_AGENT_IDS.includes(x.agentId)),
+            logs: [
+              ...(p.logs ?? []),
+              {
+                id: uid(),
+                at: nowIso(),
+                level: 'warn' as const,
+                source: 'system',
+                text: `Раскладка агентов обновлена. Настройки и промпты перенесены для: ${STABLE_AGENT_IDS.join(', ')}. Старое состояние сохранено в localStorage «${LEGACY_BACKUP_KEY}».`,
+              },
+            ],
+          } as State
+        }
+        return p as State
+      },
       partialize: (s) => ({
         agents: s.agents,
         task: s.task,

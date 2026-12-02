@@ -127,6 +127,8 @@ export interface LlmSettings {
 
 export interface PersistedConfig {
   schema: 'yt-ai-office/v1'
+  /** версия раскладки агентов; нет поля = раскладка 1 */
+  layout?: number
   exportedAt: string
   agents: AgentConfig[]
   task: Task

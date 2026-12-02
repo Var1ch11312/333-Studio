@@ -39,21 +39,26 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
   CANCELLED: 'Отменено',
 }
 
-/** Какой агент исполняет шаг */
+/** Ведущий агент шага (подсветка «текущий шаг») */
 export const STATUS_OWNER: Record<PipelineStatus, string> = {
   IDEA_RESEARCH: 'agent1_3',
   HOOK_DEVELOPMENT: 'agent5',
-  SCRIPT_DRAFT: 'agent5',
-  FACT_CHECK: 'agent5',
-  VISUAL_DEVELOPMENT: 'agent6',
-  COST_ESTIMATION: 'agent10',
+  SCRIPT_DRAFT: 'agent6',
+  FACT_CHECK: 'agent4',
+  VISUAL_DEVELOPMENT: 'agent7',
+  COST_ESTIMATION: 'finctrl',
   OWNER_APPROVAL: 'owner_gate',
   MEDIA_PRODUCTION: 'agent7',
-  ASSEMBLY: 'agent8',
-  QUALITY_CONTROL: 'agent9',
-  FINANCIAL_RECONCILIATION: 'agent10',
+  ASSEMBLY: 'agent10',
+  QUALITY_CONTROL: 'agent4',
+  FINANCIAL_RECONCILIATION: 'finctrl',
   OWNER_FINAL_REVIEW: 'owner_gate',
   READY_FOR_PUBLICATION: 'agent4',
+}
+
+/** Все исполнители шага по порядку. MEDIA_PRODUCTION делают трое: изображения → анимация → голос. */
+export function stepTeam(s: PipelineStatus): string[] {
+  return s === 'MEDIA_PRODUCTION' ? ['agent7', 'agent8', 'agent9'] : [STATUS_OWNER[s]]
 }
 
 export const GATE_STATUSES: PipelineStatus[] = ['OWNER_APPROVAL', 'OWNER_FINAL_REVIEW']

@@ -18,20 +18,36 @@ export interface Intent {
 }
 
 const ALIASES: Record<string, string[]> = {
-  agent0: ['agent 0', 'агент 0', 'агента 0', 'стратег', 'strategist', 'себя', 'свой промпт'],
-  agent1_3: ['agent 1', 'agent 2', 'agent 3', 'agents 1', 'агент 1', 'агент 2', 'агент 3', 'агента 1', 'агента 2', 'агента 3', 'агенты 1', 'агентов 1', 'разведк', 'intelligence', 'scout', 'тренд', 'аналитик'],
+  agent0: ['agent 0', 'агент 0', 'агента 0', 'дирижер', 'orchestrator', 'себя', 'свой промпт'],
+  agent1_3: ['agent 1', 'agent 2', 'agent 3', 'agents 1', 'агент 1', 'агент 2', 'агент 3', 'агента 1', 'агента 2', 'агента 3', 'агенты 1', 'агентов 1', 'разведк', 'intelligence', 'тренд'],
   agent4: ['agent 4', 'агент 4', 'агента 4', 'продюсер', 'producer'],
-  agent5: ['agent 5', 'агент 5', 'агента 5', 'сценарист', 'creative', 'креатив', 'хук', 'hook', 'фактчек', 'fact check'],
-  agent6: ['agent 6', 'агент 6', 'агента 6', 'визуал', 'visual', 'режиссер', 'режиссёр', 'storyboard', 'раскадров'],
+  agent5: ['agent 5', 'агент 5', 'агента 5', 'hook hunter', 'хук', 'hook'],
+  agent6: ['agent 6', 'агент 6', 'агента 6', 'сценарист', 'scriptwriter', 'сценари'],
+  agent7: ['agent 7', 'агент 7', 'агента 7', 'visual designer', 'визуал', 'дизайнер', 'изображени'],
+  agent8: ['agent 8', 'агент 8', 'агента 8', 'animation', 'анимац', 'аниматор'],
+  agent9: ['agent 9', 'агент 9', 'агента 9', 'voice', 'озвучк', 'голос', 'диктор'],
+  agent10: ['agent 10', 'агент 10', 'агента 10', 'video editor', 'монтаж', 'монтажер', 'editor'],
   owner_gate: ['owner gate', 'гейт', 'gate'],
-  agent7: ['agent 7', 'агент 7', 'агента 7', 'медиа', 'media', 'озвучк', 'voice'],
-  agent8: ['agent 8', 'агент 8', 'агента 8', 'сборк', 'assembly', 'монтаж', 'seo'],
-  agent9: ['agent 9', 'агент 9', 'агента 9', 'qc', 'качеств', 'quality'],
-  agent10: ['agent 10', 'агент 10', 'агента 10', 'finops', 'финанс', 'смет', 'бюджетн'],
+  finctrl: ['financial controller', 'fin controller', 'финконтрол', 'финансов', 'финанс', 'смет', 'бухгалтер'],
+}
+
+/** «агента 6», «agent 1–3», «агентов 7, 8 и 9» → id. Номер важнее ключевых слов. */
+function numericMentions(t: string): string[] {
+  const found = new Set<string>()
+  const byNum = (n: number) => (n === 0 ? 'agent0' : n <= 3 ? 'agent1_3' : n <= 10 ? `agent${n}` : null)
+  for (const m of t.matchAll(/(?:agents?|агент[а-я]*)\s*((?:\d+\s*(?:[-–,]|и|and)?\s*)+)/g)) {
+    for (const d of m[1].match(/\d+/g) ?? []) {
+      const id = byNum(Number(d))
+      if (id) found.add(id)
+    }
+  }
+  return [...found]
 }
 
 export function findAgentMentions(text: string): string[] {
   const t = ' ' + text.toLowerCase().replace(/[ё]/g, 'е') + ' '
+  const nums = numericMentions(t)
+  if (nums.length) return nums
   const found = new Set<string>()
   // Сначала точные «agent 10», чтобы «agent 1» не перехватил
   for (const [id, keys] of Object.entries(ALIASES)) {
@@ -114,7 +130,7 @@ ${agent.conditions.trim() ? `\n## Условия владельца\n${agent.con
 
 ## Критерии готовности
 - Ответ структурирован по разделам выше и проверяем Agent 9.
-- Любая статья расходов помечается для Agent 10.`
+- Любая статья расходов помечается для Financial Controller.`
 }
 
 export interface ImproveResult {
@@ -194,7 +210,7 @@ export async function agent0Reply(args: {
           '• «Делаем Shorts, тема X» / «Переключаем на Long»',
           '• «Бюджет 300$»',
           '• «Улучши промпт агента 5 под Shorts: больше юмора»',
-          '• «Выключи агента 9» / «Включи агента 9»',
+          '• «Выключи агента 8» / «Включи агента 8»',
           '• «Одобряю» (Owner Gate), «Дальше» (следующий шаг)',
           'Подключите API-ключ в ⚙ Настройках, чтобы я отвечал полноценно.',
         ]

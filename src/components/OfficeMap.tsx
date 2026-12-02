@@ -3,20 +3,21 @@ import { useOffice } from '../store'
 import type { AgentConfig } from '../types'
 import { COLOR } from './ui'
 import { effectiveFormat } from '../lib/util'
-import { isPipeline, STATUS_OWNER } from '../data/stateMachine'
+import { isPipeline, stepTeam } from '../data/stateMachine'
 
-/** Раскладка комнат: [agentId, colStart, colSpan, rowStart, roomTitle] на сетке 12×3 */
-const ROOMS: { id: string; col: string; row: string; room: string }[] = [
-  { id: 'agent0', col: 'col-span-4', row: '', room: 'Кабинет стратега' },
-  { id: 'agent1_3', col: 'col-span-4', row: '', room: 'Отдел разведки' },
-  { id: 'agent4', col: 'col-span-4', row: '', room: 'Продюсерская' },
-  { id: 'agent5', col: 'col-span-3', row: '', room: 'Креативная' },
-  { id: 'agent6', col: 'col-span-3', row: '', room: 'Арт-студия' },
-  { id: 'owner_gate', col: 'col-span-3', row: '', room: 'Переговорная' },
-  { id: 'agent10', col: 'col-span-3', row: '', room: 'Финансы' },
-  { id: 'agent7', col: 'col-span-6', row: '', room: 'Медиа-кластер' },
-  { id: 'agent8', col: 'col-span-3', row: '', room: 'Монтажная' },
-  { id: 'agent9', col: 'col-span-3', row: '', room: 'QC-лаборатория' },
+/** Раскладка комнат на сетке из 12 колонок */
+const ROOMS: { id: string; col: string; room: string }[] = [
+  { id: 'agent0', col: 'col-span-4', room: 'Кабинет дирижёра' },
+  { id: 'agent1_3', col: 'col-span-4', room: 'Отдел разведки' },
+  { id: 'agent4', col: 'col-span-4', room: 'Продюсерская' },
+  { id: 'agent5', col: 'col-span-3', room: 'Хук-лаборатория' },
+  { id: 'agent6', col: 'col-span-3', room: 'Сценарная' },
+  { id: 'owner_gate', col: 'col-span-3', room: 'Переговорная' },
+  { id: 'finctrl', col: 'col-span-3', room: 'Финконтроль · независимый' },
+  { id: 'agent7', col: 'col-span-3', room: 'Арт-студия' },
+  { id: 'agent8', col: 'col-span-3', room: 'Анимационная' },
+  { id: 'agent9', col: 'col-span-3', room: 'Студия звукозаписи' },
+  { id: 'agent10', col: 'col-span-3', room: 'Монтажная' },
 ]
 
 export default function OfficeMap() {
@@ -35,7 +36,12 @@ export default function OfficeMap() {
           )
         })}
       </div>
-      <p className="mt-3 text-center text-xs text-slate-500">Кликните по столу агента, чтобы открыть инспектор · подсветка = изменения параметров</p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+        <span>Agent 0 → Agent 4 → специалисты 5–10</span>
+        <span>·</span>
+        <span>Financial Controller независим и отчитывается Agent 0</span>
+      </div>
+      <p className="mt-1 text-center text-xs text-slate-500">Кликните по столу агента, чтобы открыть инспектор · подсветка = изменения параметров</p>
     </div>
   )
 }
@@ -45,7 +51,7 @@ function AgentDesk({ agent }: { agent: AgentConfig }) {
   const c = COLOR[agent.color] ?? COLOR.sky
   const fmt = effectiveFormat(agent, task.format)
   const isCurrent =
-    (isPipeline(task.status) && STATUS_OWNER[task.status] === agent.id) ||
+    (isPipeline(task.status) && stepTeam(task.status).includes(agent.id)) ||
     (agent.id === 'owner_gate' && task.status === 'WAITING_APPROVAL')
   const busy = busyAgentId === agent.id
   const pending = proposals.filter((p) => p.agentId === agent.id && p.status === 'pending').length

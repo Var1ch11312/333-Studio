@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 export function Toggle({ on, onChange, label, small }: { on: boolean; onChange: (v: boolean) => void; label?: ReactNode; small?: boolean }) {
   return (
@@ -53,6 +53,42 @@ export function Btn({
     >
       {children}
     </button>
+  )
+}
+
+/** Кнопка с подтверждением вторым нажатием (window.confirm в песочнице не работает) */
+export function ConfirmBtn({
+  children,
+  confirmText = 'Нажмите ещё раз',
+  onConfirm,
+  variant = 'default',
+  className = '',
+}: {
+  children: ReactNode
+  confirmText?: string
+  onConfirm: () => void
+  variant?: 'default' | 'primary' | 'danger' | 'ghost' | 'amber'
+  className?: string
+}) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3500)
+    return () => clearTimeout(t)
+  }, [armed])
+  return (
+    <Btn
+      variant={armed ? 'danger' : variant}
+      className={className}
+      onClick={() => {
+        if (armed) {
+          setArmed(false)
+          onConfirm()
+        } else setArmed(true)
+      }}
+    >
+      {armed ? confirmText : children}
+    </Btn>
   )
 }
 

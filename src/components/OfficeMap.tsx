@@ -7,23 +7,23 @@ import { isPipeline, stepTeam } from '../data/stateMachine'
 
 /** Раскладка комнат на сетке из 12 колонок */
 const ROOMS: { id: string; col: string; room: string }[] = [
-  { id: 'agent0', col: 'col-span-4', room: 'Кабинет дирижёра' },
-  { id: 'agent1_3', col: 'col-span-4', room: 'Отдел разведки' },
-  { id: 'agent4', col: 'col-span-4', room: 'Продюсерская' },
-  { id: 'agent5', col: 'col-span-3', room: 'Хук-лаборатория' },
-  { id: 'agent6', col: 'col-span-3', room: 'Сценарная' },
-  { id: 'owner_gate', col: 'col-span-3', room: 'Переговорная' },
-  { id: 'finctrl', col: 'col-span-3', room: 'Финконтроль · независимый' },
-  { id: 'agent7', col: 'col-span-3', room: 'Арт-студия' },
-  { id: 'agent8', col: 'col-span-3', room: 'Анимационная' },
-  { id: 'agent9', col: 'col-span-3', room: 'Студия звукозаписи' },
-  { id: 'agent10', col: 'col-span-3', room: 'Монтажная' },
+  { id: 'agent0', col: 'col-span-12 sm:col-span-6 xl:col-span-4', room: 'Кабинет дирижёра' },
+  { id: 'agent1_3', col: 'col-span-12 sm:col-span-6 xl:col-span-4', room: 'Отдел разведки' },
+  { id: 'agent4', col: 'col-span-12 sm:col-span-6 xl:col-span-4', room: 'Продюсерская' },
+  { id: 'agent5', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Хук-лаборатория' },
+  { id: 'agent6', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Сценарная' },
+  { id: 'owner_gate', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Переговорная' },
+  { id: 'finctrl', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Финконтроль · независимый' },
+  { id: 'agent7', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Арт-студия' },
+  { id: 'agent8', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Анимационная' },
+  { id: 'agent9', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Студия звукозаписи' },
+  { id: 'agent10', col: 'col-span-12 sm:col-span-6 xl:col-span-3', room: 'Монтажная' },
 ]
 
 export default function OfficeMap() {
   const agents = useOffice((s) => s.agents)
   return (
-    <div className="office-floor h-full overflow-auto p-4">
+    <div className="office-floor h-full overflow-auto p-3 lg:p-4">
       <div className="grid grid-cols-12 gap-3">
         {ROOMS.map((r) => {
           const a = agents.find((x) => x.id === r.id)

@@ -2,6 +2,9 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { LlmSettings } from '../types'
 
 export const DEFAULT_MODEL = (import.meta.env.VITE_ANTHROPIC_MODEL as string | undefined) || 'claude-opus-5-5'
+/** Сборка для страницы claude.ai: внешние запросы там заблокированы, работает только MOCK */
+export const IS_ARTIFACT = import.meta.env.MODE === 'artifact'
+
 export const ENV_API_KEY = (import.meta.env.VITE_ANTHROPIC_API_KEY as string | undefined) || ''
 
 /** Модели, у которых есть серверный fallback при отказе (stop_reason: "refusal"). */
@@ -12,7 +15,7 @@ export function resolveKey(s: LlmSettings): string {
 }
 
 export function isLive(s: LlmSettings): boolean {
-  return s.useLive && resolveKey(s).length > 0
+  return !IS_ARTIFACT && s.useLive && resolveKey(s).length > 0
 }
 
 export interface LlmCallResult {

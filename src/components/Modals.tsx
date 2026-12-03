@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useOffice } from '../store'
-import { Btn, Modal, Toggle } from './ui'
-import { readFileText } from '../lib/util'
-import { DEFAULT_MODEL, ENV_API_KEY } from '../lib/llm'
+import { Btn, ConfirmBtn, Modal, Toggle } from './ui'
+import { downloadJson, readFileText } from '../lib/util'
+import { DEFAULT_MODEL, ENV_API_KEY, IS_ARTIFACT } from '../lib/llm'
 import type { LlmSettings } from '../types'
 
 /* ───────────── Быстрая загрузка 4 готовых промптов ───────────── */
@@ -85,7 +85,13 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="⚙ Настройки" onClose={onClose}>
       <div className="space-y-4 text-sm">
-        <div>
+        {IS_ARTIFACT && (
+          <p className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-200">
+            Это опубликованная страница: браузер блокирует запросы к Claude, поэтому здесь работает только MOCK-симуляция.
+            Реальный LLM работает при локальном запуске (npm run dev).
+          </p>
+        )}
+        <div className={IS_ARTIFACT ? 'pointer-events-none opacity-40' : ''}>
           <label className="mb-1 block text-xs text-slate-400">Anthropic API key</label>
           <input
             type="password"
@@ -122,19 +128,82 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         </div>
         <Toggle on={settings.useLive} onChange={(v) => setSettings({ useLive: v })} label="Использовать реальный LLM, если есть ключ (иначе — MOCK)" />
         <div className="border-t border-slate-700 pt-4">
-          <Btn
+          <ConfirmBtn
             variant="danger"
-            onClick={() => {
-              if (confirm('Сбросить всех агентов, промпты и задачу к значениям по умолчанию? Сначала сделайте Export JSON, если нужно.')) {
-                resetAll()
-                onClose()
-              }
+            confirmText="Точно сбросить? Нажмите ещё раз"
+            onConfirm={() => {
+              resetAll()
+              onClose()
             }}
           >
             Сбросить всё к умолчанию
-          </Btn>
+          </ConfirmBtn>
+          <p className="mt-1 text-[11px] text-slate-500">Агенты, промпты и задача вернутся к значениям по умолчанию. Сначала сделайте экспорт, если нужно.</p>
         </div>
       </div>
+    </Modal>
+  )
+}
+
+/* ───────────── Экспорт / импорт конфига ───────────── */
+
+export function ExportImportModal({ onClose }: { onClose: () => void }) {
+  const { exportConfig, importConfig } = useOffice()
+  const json = JSON.stringify(exportConfig(), null, 2)
+  const [paste, setPaste] = useState('')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const doImport = (text: string) => {
+    try {
+      importConfig(JSON.parse(text))
+      setMsg({ ok: true, text: 'Конфиг импортирован' })
+      setPaste('')
+    } catch (e) {
+      setMsg({ ok: false, text: 'Не удалось импортировать: ' + (e instanceof Error ? e.message : String(e)) })
+    }
+  }
+
+  return (
+    <Modal wide title="⇅ Export / Import JSON" onClose={onClose}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <h3 className="mb-1 text-sm font-semibold text-slate-200">Экспорт</h3>
+          <p className="mb-2 text-[11px] text-slate-500">Все агенты, версии промптов, задача, чат и логи. API-ключ не попадает в файл.</p>
+          <textarea readOnly value={json} className="h-56 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px]" />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Btn
+              variant="primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(json)
+                  setMsg({ ok: true, text: 'JSON скопирован в буфер обмена' })
+                } catch {
+                  setMsg({ ok: false, text: 'Буфер недоступен — выделите текст в поле и скопируйте вручную' })
+                }
+              }}
+            >
+              ⧉ Скопировать JSON
+            </Btn>
+            <Btn variant="ghost" onClick={() => downloadJson(`yt-office-config-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.parse(json))}>
+              ⇩ Скачать файл
+            </Btn>
+          </div>
+          {IS_ARTIFACT && <p className="mt-1 text-[11px] text-slate-500">На опубликованной странице скачивание может быть заблокировано — используйте «Скопировать».</p>}
+        </div>
+        <div>
+          <h3 className="mb-1 text-sm font-semibold text-slate-200">Импорт</h3>
+          <p className="mb-2 text-[11px] text-slate-500">Вставьте JSON или выберите файл. Текущее состояние будет заменено.</p>
+          <textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Вставьте экспортированный JSON…" className="h-56 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[10px]" />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Btn variant="amber" disabled={!paste.trim()} onClick={() => doImport(paste)}>⇧ Импортировать</Btn>
+            <label className="cursor-pointer rounded-md bg-slate-700 px-3 py-1.5 text-sm hover:bg-slate-600">
+              Из файла
+              <input type="file" hidden accept="application/json,.json" onChange={async (e) => { const f = e.target.files?.[0]; if (f) doImport(await readFileText(f)); e.target.value = '' }} />
+            </label>
+          </div>
+        </div>
+      </div>
+      {msg && <p className={`mt-3 text-sm ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
     </Modal>
   )
 }

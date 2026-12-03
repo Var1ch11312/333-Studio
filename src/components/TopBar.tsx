@@ -1,30 +1,18 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useOffice } from '../store'
-import { Btn, Segmented, Toggle } from './ui'
+import { Btn, ConfirmBtn, Segmented, Toggle } from './ui'
 import { PIPELINE, SPECIAL, STATUS_LABEL, statusColor, canTransition } from '../data/stateMachine'
-import { downloadJson, readFileText } from '../lib/util'
 import { isLive } from '../lib/llm'
-import { BulkPromptsModal, SettingsModal } from './Modals'
-import type { PersistedConfig, TaskStatus, VideoFormat } from '../types'
+import { BulkPromptsModal, ExportImportModal, SettingsModal } from './Modals'
+import type { TaskStatus, VideoFormat } from '../types'
 
 export function TopBar() {
-  const { task, setTask, setTaskFormat, settings, advance, busyAgentId, autoRun, setAutoRun, newTask, exportConfig, importConfig, log } = useOffice()
-  const [modal, setModal] = useState<'prompts' | 'settings' | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const { task, setTask, setTaskFormat, settings, advance, busyAgentId, autoRun, setAutoRun, newTask } = useOffice()
+  const [modal, setModal] = useState<'prompts' | 'settings' | 'json' | null>(null)
   const live = isLive(settings)
 
-  const onImport = async (f?: File) => {
-    if (!f) return
-    try {
-      importConfig(JSON.parse(await readFileText(f)) as PersistedConfig)
-    } catch (e) {
-      log('error', 'system', `Импорт не удался: ${e instanceof Error ? e.message : String(e)}`)
-      alert('Не удалось импортировать файл: ' + (e instanceof Error ? e.message : String(e)))
-    }
-  }
-
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-slate-800 bg-slate-900 px-4 py-2">
+    <header className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900 px-3 py-2 lg:gap-3 lg:px-4">
       <div className="mr-2">
         <div className="text-sm font-bold text-slate-100">▶ YouTube AI Production Office <span className="text-amber-400">v1.0</span></div>
         <div className={`text-[10px] font-semibold ${live ? 'text-emerald-400' : 'text-slate-400'}`}>{live ? `● LIVE · ${settings.model}` : '○ MOCK-симуляция'}</div>
@@ -35,7 +23,7 @@ export function TopBar() {
           value={task.topic}
           onChange={(e) => setTask({ topic: e.target.value, title: e.target.value.slice(0, 60) || 'Новый ролик' }, 'owner')}
           placeholder="Тема ролика"
-          className="w-48 rounded bg-transparent px-1 text-sm text-slate-100 focus:outline-none"
+          className="w-40 rounded bg-transparent px-1 text-base text-slate-100 focus:outline-none sm:w-48 sm:text-sm"
         />
         <Segmented<VideoFormat> value={task.format} onChange={(v) => setTaskFormat(v, 'owner')} options={[{ value: 'Long', label: 'Long' }, { value: 'Shorts', label: 'Shorts' }]} />
         <label className="flex items-center gap-1 text-xs text-slate-400">
@@ -58,19 +46,18 @@ export function TopBar() {
           {busyAgentId ? '⚙ Работает…' : '▶ Шаг'}
         </Btn>
         <Toggle small on={autoRun} onChange={setAutoRun} label={<span className="text-xs">Авто</span>} />
-        <Btn variant="ghost" onClick={() => confirm('Начать новую задачу? Артефакты текущей будут очищены.') && newTask()}>＋ Задача</Btn>
+        <ConfirmBtn variant="ghost" confirmText="Очистить задачу?" onConfirm={newTask}>＋ Задача</ConfirmBtn>
       </div>
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1 lg:ml-auto">
         <Btn variant="amber" onClick={() => setModal('prompts')}>📥 Промпты</Btn>
-        <Btn variant="ghost" onClick={() => downloadJson(`yt-office-config-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, exportConfig())}>⇩ Export JSON</Btn>
-        <Btn variant="ghost" onClick={() => fileRef.current?.click()}>⇧ Import JSON</Btn>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { onImport(e.target.files?.[0]); e.target.value = '' }} />
+        <Btn variant="ghost" onClick={() => setModal('json')}>⇅ Export / Import</Btn>
         <Btn variant="ghost" onClick={() => setModal('settings')} title="Настройки LLM">⚙</Btn>
       </div>
 
       {modal === 'prompts' && <BulkPromptsModal onClose={() => setModal(null)} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} />}
+      {modal === 'json' && <ExportImportModal onClose={() => setModal(null)} />}
     </header>
   )
 }

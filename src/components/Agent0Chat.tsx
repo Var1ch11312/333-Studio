@@ -169,9 +169,9 @@ export default function Agent0Chat() {
       </div>
 
       <div className="border-t border-slate-800 p-2">
-        <div className="mb-2 flex flex-wrap gap-1">
+        <div className="mb-2 flex gap-1 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
           {QUICK.map((q) => (
-            <button key={q} onClick={() => send(q)} disabled={busy} className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400 hover:border-amber-500 hover:text-amber-200 disabled:opacity-40">
+            <button key={q} onClick={() => send(q)} disabled={busy} className="shrink-0 rounded-full border border-slate-700 px-2 py-0.5 text-[10px] whitespace-nowrap text-slate-400 hover:border-amber-500 hover:text-amber-200 disabled:opacity-40">
               {q}
             </button>
           ))}

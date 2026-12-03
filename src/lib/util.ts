@@ -25,6 +25,32 @@ export function effectiveFormat(a: AgentConfig, taskFormat: VideoFormat): VideoF
   return a.formatMode === 'sync' ? taskFormat : a.formatMode
 }
 
+/** localStorage, который не бросает исключений (в песочнице он может быть недоступен) */
+export const safeStorage = {
+  getItem(k: string): string | null {
+    try {
+      return window.localStorage.getItem(k)
+    } catch {
+      return null
+    }
+  },
+  setItem(k: string, v: string) {
+    try {
+      window.localStorage.setItem(k, v)
+    } catch {
+      /* недоступно или переполнено */
+    }
+  },
+  removeItem(k: string) {
+    try {
+      window.localStorage.removeItem(k)
+    } catch {
+      /* недоступно */
+    }
+  },
+}
+
+/** true, если браузер начал скачивание (в песочнице может молча не сработать) */
 export function downloadJson(filename: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -32,7 +58,7 @@ export function downloadJson(filename: string, data: unknown) {
   a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function readFileText(file: File): Promise<string> {

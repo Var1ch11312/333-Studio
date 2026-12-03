@@ -17,7 +17,7 @@ import type {
 } from './types'
 import { createDefaultAgents, filePromptFor, LAYOUT_VERSION, STABLE_AGENT_IDS } from './data/agents'
 import { canTransition, isPipeline, nextStatus, STATUS_LABEL, STATUS_OWNER, stepTeam } from './data/stateMachine'
-import { bumpVersion, nowIso, uid, effectiveFormat } from './lib/util'
+import { bumpVersion, nowIso, uid, effectiveFormat, safeStorage } from './lib/util'
 import { DEFAULT_MODEL } from './lib/llm'
 import { runStep, estimateCost } from './lib/simulation'
 
@@ -133,7 +133,7 @@ export const useOffice = create<State & Actions>()(
       ],
       proposals: [],
       logs: [],
-      settings: { apiKey: localStorage.getItem(KEY_STORAGE) ?? '', model: DEFAULT_MODEL, effort: 'medium', useLive: true },
+      settings: { apiKey: safeStorage.getItem(KEY_STORAGE) ?? '', model: DEFAULT_MODEL, effort: 'medium', useLive: true },
       selectedId: null,
       highlights: {},
       busyAgentId: null,
@@ -436,8 +436,8 @@ export const useOffice = create<State & Actions>()(
 
       setSettings: (patch) => {
         if (patch.apiKey !== undefined) {
-          if (patch.apiKey) localStorage.setItem(KEY_STORAGE, patch.apiKey)
-          else localStorage.removeItem(KEY_STORAGE)
+          if (patch.apiKey) safeStorage.setItem(KEY_STORAGE, patch.apiKey)
+          else safeStorage.removeItem(KEY_STORAGE)
         }
         set((s) => ({ settings: { ...s.settings, ...patch } }))
       },
@@ -476,13 +476,13 @@ export const useOffice = create<State & Actions>()(
     {
       name: STORAGE_KEY,
       version: LAYOUT_VERSION,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeStorage),
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<State>
         if (version < LAYOUT_VERSION) {
           // сохраняем старое состояние целиком — его можно вернуть через Import JSON
           try {
-            localStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify({ schema: 'yt-ai-office/v1', layout: 1, exportedAt: nowIso(), ...p }))
+            safeStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify({ schema: 'yt-ai-office/v1', layout: 1, exportedAt: nowIso(), ...p }))
           } catch {
             /* переполнение localStorage — пропускаем бэкап */
           }
